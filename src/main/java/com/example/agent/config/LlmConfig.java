@@ -5,8 +5,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LlmConfig {
@@ -51,6 +53,15 @@ public class LlmConfig {
     /** auto=自动判断, true=强制支持, false=强制不支持 */
     @JsonProperty("vision_supported")
     private String visionSupported;
+
+    /**
+     * 自定义请求头（Header-Name → Value），用于适配要求额外头部的 OpenAI 兼容网关。
+     * <p>典型场景：opencode 的 {@code x-opencode-session}、Azure 的 {@code api-key}、
+     * 各类网关的 {@code X-Trace-Id} 等。在 Authorization/Accept 等默认头之后注入，
+     * 因此同名键会覆盖默认值。默认空表（不影响现有厂商）。</p>
+     */
+    @JsonProperty("extra_headers")
+    private Map<String, String> extraHeaders = new LinkedHashMap<>();
 
     public LlmConfig() {
     }
@@ -157,6 +168,14 @@ public class LlmConfig {
         this.visionSupported = visionSupported;
     }
 
+    public Map<String, String> getExtraHeaders() {
+        return extraHeaders;
+    }
+
+    public void setExtraHeaders(Map<String, String> extraHeaders) {
+        this.extraHeaders = extraHeaders != null ? extraHeaders : new LinkedHashMap<>();
+    }
+
     public List<ModelSnapshot> getModelHistory() {
         return modelHistory;
     }
@@ -246,6 +265,7 @@ public class LlmConfig {
                 ", thinkingEnabled=" + thinkingEnabled +
                 ", reasoningEffort='" + reasoningEffort + '\'' +
                 ", responseFormat='" + responseFormat + '\'' +
+                ", extraHeaders=" + (extraHeaders == null ? "{}" : extraHeaders.keySet()) +
                 '}';
     }
 }

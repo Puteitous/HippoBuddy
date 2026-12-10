@@ -148,6 +148,8 @@ export interface ModelSnapshot {
   reasoningEffort: string;
   /** 视觉能力覆盖:空/auto=自动判断,true=强制支持,false=强制不支持 */
   visionSupported?: string;
+  /** 自定义请求头(Header-Name → Value),用于适配要求额外头部的兼容网关 */
+  extraHeaders?: Record<string, string>;
 }
 
 /** LLM 配置 - GET /api/config/llm */
@@ -169,6 +171,8 @@ export interface LlmConfig {
   reasoningEffort?: string;
   /** 视觉能力覆盖:空/auto=自动判断,true=强制支持,false=强制不支持 */
   visionSupported?: string;
+  /** 自定义请求头(Header-Name → Value) */
+  extraHeaders?: Record<string, string>;
   /** 后端权威判定的有效视觉能力结果(覆盖值优先,否则走 VisionModelRegistry 自动判断) */
   supportsVision?: boolean;
 }
@@ -185,6 +189,8 @@ export interface UpdateLlmConfigRequest {
   reasoningEffort?: string;
   /** 视觉能力覆盖:空/auto=自动判断,true=强制支持,false=强制不支持 */
   visionSupported?: string;
+  /** 自定义请求头(Header-Name → Value),传空对象表示清空 */
+  extraHeaders?: Record<string, string>;
   /** 编辑历史记录时携带的旧 key(provider:model) */
   editingKey?: string;
 }

@@ -12,6 +12,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -55,6 +56,23 @@ public final class LlmModelFetcher {
      * @throws Exception                      网络 / 解析失败
      */
     public static List<String> fetchModels(String baseUrl, String apiKey) throws Exception {
+        return fetchModels(baseUrl, apiKey, null);
+    }
+
+    /**
+     * 拉取模型列表，并附带自定义请求头（用于要求额外头部的兼容网关，如 opencode）。
+     *
+     * @param baseUrl      厂商 base URL（通常已含 {@code /v1}）
+     * @param apiKey       API Key
+     * @param extraHeaders 自定义请求头，可为 null
+     * @return 模型 ID 列表
+     * @throws UnsupportedOperationException 厂商不受支持
+     * @throws IllegalArgumentException       缺少 API Key
+     * @throws IllegalStateException          接口返回非 2xx
+     * @throws Exception                      网络 / 解析失败
+     */
+    public static List<String> fetchModels(String baseUrl, String apiKey,
+                                           Map<String, String> extraHeaders) throws Exception {
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalArgumentException("缺少 API Key，无法从该厂商拉取模型");
         }
@@ -62,13 +80,14 @@ public final class LlmModelFetcher {
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(TIMEOUT_SECONDS))
                 .build();
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .header("Authorization", "Bearer " + apiKey)
                 .header("Accept", "application/json")
                 .timeout(Duration.ofSeconds(TIMEOUT_SECONDS))
-                .GET()
-                .build();
+                .GET();
+        applyExtraHeaders(requestBuilder, extraHeaders);
+        HttpRequest request = requestBuilder.build();
 
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         int status = response.statusCode();
@@ -104,5 +123,24 @@ public final class LlmModelFetcher {
             return "";
         }
         return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    /** 注入自定义请求头；非法头名跳过并告警，不影响主流程 */
+    private static void applyExtraHeaders(HttpRequest.Builder builder, Map<String, String> extraHeaders) {
+        if (builder == null || extraHeaders == null || extraHeaders.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<String, String> entry : extraHeaders.entrySet()) {
+            String name = entry.getKey() != null ? entry.getKey().trim() : null;
+            String value = entry.getValue();
+            if (name == null || name.isEmpty() || value == null) {
+                continue;
+            }
+            try {
+                builder.setHeader(name, value);
+            } catch (IllegalArgumentException e) {
+                logger.warn("自定义请求头不合法，已跳过: {} ({})", name, e.getMessage());
+            }
+        }
     }
 }

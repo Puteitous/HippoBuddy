@@ -90,6 +90,8 @@ interface EditorState {
   reasoningEffort: string;
   /** 视觉能力覆盖:''=自动判断,true=强制支持,false=强制不支持 */
   visionSupported: string;
+  /** 自定义请求头,每行 "Name: Value"(用于要求额外头部的兼容网关,如 opencode) */
+  extraHeaders: string;
 }
 
 function emptyEditor(): EditorState {
@@ -105,7 +107,32 @@ function emptyEditor(): EditorState {
     thinkingEnabled: true,
     reasoningEffort: '',
     visionSupported: '',
+    extraHeaders: '',
   };
+}
+
+/** Record<string,string> → 每行 "Name: Value" 的多行文本 */
+function formatHeaders(headers?: Record<string, string>): string {
+  if (!headers) return '';
+  return Object.entries(headers)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join('\n');
+}
+
+/** 多行文本 → Record<string,string>:忽略空行与 # 注释,按首个冒号切分 */
+function parseHeaders(text: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!text) return result;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const separatorIndex = line.indexOf(':');
+    if (separatorIndex <= 0) continue;
+    const name = line.slice(0, separatorIndex).trim();
+    const value = line.slice(separatorIndex + 1).trim();
+    if (name) result[name] = value;
+  }
+  return result;
 }
 
 function modelToEditor(m: ModelSnapshot): EditorState {
@@ -124,6 +151,7 @@ function modelToEditor(m: ModelSnapshot): EditorState {
       ? m.reasoningEffort || ''
       : '',
     visionSupported: m.visionSupported || '',
+    extraHeaders: formatHeaders(m.extraHeaders),
   };
 }
 
@@ -238,6 +266,7 @@ export function ModelSettingsPage() {
       maxTokens: parseInt(editor.maxTokens, 10),
       apiKey: editor.apiKey,
       visionSupported: editor.visionSupported,
+      extraHeaders: parseHeaders(editor.extraHeaders),
     };
     // 编辑已有:携带 editingKey 让后端移除旧快照
     if (!isNew && editor.editingModel) {
@@ -288,6 +317,7 @@ export function ModelSettingsPage() {
         editor.provider,
         editor.baseUrl.trim(),
         editor.apiKeyMasked ? undefined : editor.apiKey,
+        parseHeaders(editor.extraHeaders),
       );
       const list = res.models || [];
       setFetchedModels(list);
@@ -318,6 +348,7 @@ export function ModelSettingsPage() {
         editor.baseUrl.trim(),
         editor.apiKeyMasked ? undefined : editor.apiKey,
         editor.model,
+        parseHeaders(editor.extraHeaders),
       );
       if (res.success) {
         const suffix = typeof res.latencyMs === 'number' ? `（${res.latencyMs}ms）` : '';
@@ -660,6 +691,25 @@ export function ModelSettingsPage() {
                 <option value="true">{t('settingsPage.modelVisionModeForce')}</option>
                 <option value="false">{t('settingsPage.modelVisionModeForceNot')}</option>
               </select>
+            </div>
+          </div>
+
+          <div className="settings-field-horizontal">
+            <div className="settings-field-label">
+              <div>{t('settingsPage.modelExtraHeadersLabel')}</div>
+              <div className="settings-field-hint">{t('settingsPage.modelExtraHeadersHint')}</div>
+            </div>
+            <div className="settings-field-body">
+              <textarea
+                className="settings-input"
+                rows={3}
+                spellCheck={false}
+                style={{ width: 320, fontFamily: 'monospace', resize: 'vertical' }}
+                placeholder={'x-opencode-session: 00000000-0000-0000-0000-000000000000'}
+                value={editor.extraHeaders}
+                onChange={(e) => setEditor({ ...editor, extraHeaders: e.target.value })}
+                disabled={saving}
+              />
             </div>
           </div>
         </div>

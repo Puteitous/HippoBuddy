@@ -320,6 +320,7 @@ public class AnthropicLlmClient extends AbstractLlmClient {
                     .timeout(Duration.ofSeconds(API_TIMEOUT_SECONDS));
 
             enrichRequestHeaders(requestBuilder);
+            applyExtraHeaders(requestBuilder);
 
             HttpRequest httpRequest = requestBuilder.build();
 
@@ -484,6 +485,7 @@ public class AnthropicLlmClient extends AbstractLlmClient {
                     .timeout(Duration.ofSeconds(STREAM_TIMEOUT_SECONDS));
 
             enrichRequestHeaders(requestBuilder);
+            applyExtraHeaders(requestBuilder);
 
             HttpRequest httpRequest = requestBuilder.build();
 

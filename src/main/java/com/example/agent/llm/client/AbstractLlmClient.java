@@ -111,6 +111,41 @@ public abstract class AbstractLlmClient implements LlmClient {
     protected void enrichRequestHeaders(HttpRequest.Builder builder) {
     }
 
+    /**
+     * 注入用户自定义请求头（{@link LlmConfig#getExtraHeaders()}）。
+     * <p>
+     * 用于适配要求额外头部的 OpenAI 兼容网关（如 opencode 的 {@code x-opencode-session}、
+     * Azure 的 {@code api-key}）。必须在 Authorization / Accept / enrichRequestHeaders 之后
+     * 调用，并对同名头使用 {@code setHeader} 覆盖，便于用户改写默认行为。
+     * </p>
+     * <p>
+     * 非法头名（含空格/冒号等）或 JDK 受限头（Host/Connection 等）会抛
+     * {@link IllegalArgumentException}，此处吞掉并告警，避免整个请求失败。
+     * </p>
+     */
+    protected void applyExtraHeaders(HttpRequest.Builder builder) {
+        if (builder == null || config == null || config.getLlm() == null) {
+            return;
+        }
+        Map<String, String> extraHeaders = config.getLlm().getExtraHeaders();
+        if (extraHeaders == null || extraHeaders.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<String, String> entry : extraHeaders.entrySet()) {
+            String name = entry.getKey() != null ? entry.getKey().trim() : null;
+            String value = entry.getValue();
+            if (name == null || name.isEmpty() || value == null) {
+                continue;
+            }
+            try {
+                builder.setHeader(name, value);
+                logger.debug("注入自定义请求头: {}", name);
+            } catch (IllegalArgumentException e) {
+                logger.warn("自定义请求头不合法，已跳过: {} ({})", name, e.getMessage());
+            }
+        }
+    }
+
     @Override
     public void abortCurrentRequest() {
         aborted.set(true);
@@ -330,6 +365,7 @@ public abstract class AbstractLlmClient implements LlmClient {
             }
             
             enrichRequestHeaders(requestBuilder);
+            applyExtraHeaders(requestBuilder);
             
             HttpRequest httpRequest = requestBuilder.build();
 
@@ -865,6 +901,7 @@ public abstract class AbstractLlmClient implements LlmClient {
             }
             
             enrichRequestHeaders(requestBuilder);
+            applyExtraHeaders(requestBuilder);
             
             HttpRequest httpRequest = requestBuilder.build();
 

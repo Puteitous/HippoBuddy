@@ -403,6 +403,7 @@ public class ResponsesLlmClient extends AbstractLlmClient {
             }
 
             enrichRequestHeaders(requestBuilder);
+            applyExtraHeaders(requestBuilder);
 
             HttpRequest httpRequest = requestBuilder.build();
 
@@ -607,6 +608,7 @@ public class ResponsesLlmClient extends AbstractLlmClient {
             }
 
             enrichRequestHeaders(requestBuilder);
+            applyExtraHeaders(requestBuilder);
 
             HttpRequest httpRequest = requestBuilder.build();
 

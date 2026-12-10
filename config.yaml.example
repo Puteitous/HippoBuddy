@@ -26,6 +26,12 @@ llm:
                                     # 无需改代码，重启或调用 VisionModelRegistry.reload() 即可生效
   # 模型历史快照（自动维护，保存切换过的模型配置，用于快速切换）
   model_history: []
+  # 自定义请求头（可选）：Header-Name → Value，用于要求额外头部的 OpenAI 兼容网关
+  # 会注入到 聊天/流式/拉取模型/测试连接 四条请求路径；同名头覆盖默认值（如 Authorization）
+  # 值支持 ${ENV_VAR} 占位。示例（opencode）：
+  #   extra_headers:
+  #     x-opencode-session: 5f2b1c8e-0000-4000-8000-000000000000
+  extra_headers: {}
 
 tools:
   # 权限范围：strict=仅操作当前工作区；relaxed=可操作全目录。默认 strict。

@@ -27,7 +27,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * LLM 配置读取/保存 API（GET/PUT /api/config/llm）。
@@ -122,6 +124,9 @@ public class ConfigApiHandler implements HttpHandler {
         node.put("hasApiKey", llm.getApiKey() != null && !llm.getApiKey().isEmpty()
                 && !"your-api-key-here".equals(llm.getApiKey()));
         node.put("visionSupported", llm.getVisionSupported() != null ? llm.getVisionSupported() : "");
+        // 自定义请求头（Header-Name → Value），用于适配要求额外头部的兼容网关
+        node.set("extraHeaders", MAPPER.valueToTree(
+                llm.getExtraHeaders() != null ? llm.getExtraHeaders() : new LinkedHashMap<String, String>()));
         // 权威的有效视觉能力结果(用户覆盖值优先,否则走 VisionModelRegistry 自动判断)
         node.put("supportsVision", VisionModelRegistry.supportsVision(llm));
 
@@ -138,6 +143,8 @@ public class ConfigApiHandler implements HttpHandler {
                 snapNode.put("thinkingEnabled", snap.isThinkingEnabled());
                 snapNode.put("reasoningEffort", snap.getReasoningEffort() != null ? snap.getReasoningEffort() : "");
                 snapNode.put("visionSupported", snap.getVisionSupported() != null ? snap.getVisionSupported() : "");
+                snapNode.set("extraHeaders", MAPPER.valueToTree(
+                        snap.getExtraHeaders() != null ? snap.getExtraHeaders() : new LinkedHashMap<String, String>()));
                 history.add(snapNode);
             }
         }
@@ -186,9 +193,14 @@ public class ConfigApiHandler implements HttpHandler {
                 ? json.get("baseUrl").asText() : LlmClientFactory.getDefaultBaseUrl(provider);
         String apiKey = (json.has("apiKey") && !json.get("apiKey").asText("").isBlank())
                 ? json.get("apiKey").asText() : findStoredApiKey(provider);
+        // 自定义请求头：未传（或传空）时回退到已保存配置，避免"拉取模型"因缺少必需头而失败
+        Map<String, String> extraHeaders = parseExtraHeaders(json);
+        if (extraHeaders.isEmpty()) {
+            extraHeaders = findStoredExtraHeaders(provider);
+        }
 
         try {
-            List<String> models = LlmModelFetcher.fetchModels(baseUrl, apiKey);
+            List<String> models = LlmModelFetcher.fetchModels(baseUrl, apiKey, extraHeaders);
             ObjectNode node = MAPPER.createObjectNode();
             node.put("success", true);
             node.put("provider", provider);
@@ -230,8 +242,13 @@ public class ConfigApiHandler implements HttpHandler {
             apiKey = findStoredApiKey(provider);
         }
         String model = json.has("model") ? json.get("model").asText() : "";
+        // 自定义请求头：未传（或传空）时回退到已保存配置
+        Map<String, String> extraHeaders = parseExtraHeaders(json);
+        if (extraHeaders.isEmpty()) {
+            extraHeaders = findStoredExtraHeaders(provider);
+        }
 
-        LlmConnectionTester.Result result = LlmConnectionTester.test(provider, baseUrl, apiKey, model);
+        LlmConnectionTester.Result result = LlmConnectionTester.test(provider, baseUrl, apiKey, model, extraHeaders);
 
         ObjectNode node = MAPPER.createObjectNode();
         node.put("success", result.success);
@@ -249,8 +266,7 @@ public class ConfigApiHandler implements HttpHandler {
      * 回退取已保存的 API Key：优先当前 LlmConfig（若 provider 匹配），否则从历史快照中
      * 该 provider 的第一条完整配置取值。未找到返回空串（由调用方报"缺 Key"）。
      */
-    private String findStoredApiKey(String provider) {
-        Config config = Config.getInstance();
+    private String findStoredApiKey(String provider) {        Config config = Config.getInstance();
         LlmConfig llm = config.getLlm();
         if (provider.equalsIgnoreCase(llm.getProvider())) {
             String key = llm.getApiKey();
@@ -272,6 +288,71 @@ public class ConfigApiHandler implements HttpHandler {
     }
 
     /**
+     * 解析请求体中的 extraHeaders 对象（{ "Header-Name": "value" }）。
+     * 非法键（空/空白）与 null 值会被忽略；非对象类型视为未提供。
+     */
+    static Map<String, String> parseExtraHeaders(JsonNode json) {
+        Map<String, String> headers = new LinkedHashMap<>();
+        if (json == null) {
+            return headers;
+        }
+        JsonNode node = json.get("extraHeaders");
+        if (node == null || !node.isObject()) {
+            return headers;
+        }
+        node.fields().forEachRemaining(entry -> {
+            String name = entry.getKey() != null ? entry.getKey().trim() : null;
+            JsonNode valueNode = entry.getValue();
+            if (name != null && !name.isEmpty() && valueNode != null && !valueNode.isNull()) {
+                headers.put(name, valueNode.asText());
+            }
+        });
+        return headers;
+    }
+
+    /**
+     * 将自定义请求头转为 YAML 节点（空表输出 {@code {}}，便于用户在配置文件中看到字段）。
+     */
+    private static ObjectNode toYamlHeaders(Map<String, String> headers) {
+        ObjectNode node = YAML_MAPPER.createObjectNode();
+        if (headers != null) {
+            headers.forEach((k, v) -> {
+                if (k != null && !k.isBlank() && v != null) {
+                    node.put(k.trim(), v);
+                }
+            });
+        }
+        return node;
+    }
+
+    /**
+     * 回退取已保存的自定义请求头：优先当前 LlmConfig（若 provider 匹配），
+     * 否则从历史快照中该 provider 的第一条非空记录取值。未找到返回空表。
+     */    private Map<String, String> findStoredExtraHeaders(String provider) {
+        if (provider == null || provider.isBlank()) {
+            return new LinkedHashMap<>();
+        }
+        Config config = Config.getInstance();
+        LlmConfig llm = config.getLlm();
+        if (llm == null) {
+            return new LinkedHashMap<>();
+        }
+        if (provider.equalsIgnoreCase(llm.getProvider())
+                && llm.getExtraHeaders() != null && !llm.getExtraHeaders().isEmpty()) {
+            return new LinkedHashMap<>(llm.getExtraHeaders());
+        }
+        if (llm.getModelHistory() != null) {
+            for (ModelSnapshot snap : llm.getModelHistory()) {
+                if (snap.getProvider() != null && provider.equalsIgnoreCase(snap.getProvider())
+                        && snap.getExtraHeaders() != null && !snap.getExtraHeaders().isEmpty()) {
+                    return new LinkedHashMap<>(snap.getExtraHeaders());
+                }
+            }
+        }
+        return new LinkedHashMap<>();
+    }
+
+    /**
      * 判断 PUT 请求是否为「快速切换」（仅 provider+model，无其他配置字段）。
      * <p>
      * 快速切换会从历史快照恢复完整配置；而携带 reasoningEffort / thinkingEnabled / maxTokens
@@ -282,7 +363,8 @@ public class ConfigApiHandler implements HttpHandler {
                 && json.has("provider") && json.has("model")
                 && !json.has("baseUrl") && !json.has("apiKey")
                 && !json.has("maxTokens") && !json.has("thinkingEnabled")
-                && !json.has("reasoningEffort") && !json.has("visionSupported");
+                && !json.has("reasoningEffort") && !json.has("visionSupported")
+                && !json.has("extraHeaders");
     }
 
     private void handlePut(HttpExchange exchange) throws IOException {
@@ -360,6 +442,10 @@ public class ConfigApiHandler implements HttpHandler {
             if (json.has("visionSupported")) {
                 // 空串/auto/true/false：空串或 auto 回退到自动判断
                 llm.setVisionSupported(json.get("visionSupported").isNull() ? "" : json.get("visionSupported").asText());
+            }
+            if (json.has("extraHeaders")) {
+                // 全量替换：传空对象即清空；未传则保留原值
+                llm.setExtraHeaders(parseExtraHeaders(json));
             }
 
             // 快照当前配置到历史（新模型的配置也保存）
@@ -554,6 +640,7 @@ public class ConfigApiHandler implements HttpHandler {
                         llmObj.put("thinking_enabled", llm.isThinkingEnabled());
                         llmObj.put("reasoning_effort", llm.getReasoningEffort());
                         llmObj.put("vision_supported", llm.getVisionSupported());
+                        llmObj.set("extra_headers", toYamlHeaders(llm.getExtraHeaders()));
 
                         // 持久化模型历史快照
                         ArrayNode historyArr = YAML_MAPPER.createArrayNode();
@@ -568,6 +655,7 @@ public class ConfigApiHandler implements HttpHandler {
                                 snapNode.put("thinking_enabled", snap.isThinkingEnabled());
                                 snapNode.put("reasoning_effort", snap.getReasoningEffort() != null ? snap.getReasoningEffort() : "");
                                 snapNode.put("vision_supported", snap.getVisionSupported());
+                                snapNode.set("extra_headers", toYamlHeaders(snap.getExtraHeaders()));
                                 historyArr.add(snapNode);
                             }
                         }

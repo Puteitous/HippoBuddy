@@ -12,7 +12,9 @@ import com.example.agent.llm.retry.RetryPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 测试 LLM 连接：用调用方填写的 provider/baseUrl/apiKey/model 构造一份临时配置，
@@ -38,6 +40,21 @@ public final class LlmConnectionTester {
      * @return 测试结果
      */
     public static Result test(String provider, String baseUrl, String apiKey, String model) {
+        return test(provider, baseUrl, apiKey, model, null);
+    }
+
+    /**
+     * 测试连接，并附带自定义请求头（用于要求额外头部的兼容网关，如 opencode）。
+     *
+     * @param provider     厂商标识，如 deepseek / anthropic
+     * @param baseUrl      厂商 base URL（为空时回退该厂商默认地址）
+     * @param apiKey       API Key
+     * @param model        模型名
+     * @param extraHeaders 自定义请求头，可为 null
+     * @return 测试结果
+     */
+    public static Result test(String provider, String baseUrl, String apiKey, String model,
+                              Map<String, String> extraHeaders) {
         if (provider == null || provider.isBlank()) {
             return Result.fail("provider 不能为空");
         }
@@ -57,6 +74,9 @@ public final class LlmConnectionTester {
         llm.setBaseUrl(resolvedBaseUrl);
         llm.setApiKey(apiKey);
         llm.setModel(model);
+        if (extraHeaders != null) {
+            llm.setExtraHeaders(new LinkedHashMap<>(extraHeaders));
+        }
         temp.setLlm(llm);
 
         long start = System.nanoTime();

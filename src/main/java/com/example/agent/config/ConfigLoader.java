@@ -137,6 +137,10 @@ public class ConfigLoader {
             llm.setApiKey(EnvVariableResolver.resolve(llm.getApiKey()));
             llm.setBaseUrl(EnvVariableResolver.resolve(llm.getBaseUrl()));
             llm.setModel(EnvVariableResolver.resolve(llm.getModel()));
+            // 自定义请求头值同样支持 ${ENV_VAR} 占位（如 x-opencode-session: ${OC_SESSION}）
+            if (llm.getExtraHeaders() != null && !llm.getExtraHeaders().isEmpty()) {
+                llm.getExtraHeaders().replaceAll((k, v) -> EnvVariableResolver.resolve(v));
+            }
             
             logger.info("=== 配置调试信息 ===");
             logger.info("Provider: {}", config.getLlm().getProvider());

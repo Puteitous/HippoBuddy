@@ -4,6 +4,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * 模型配置快照，用于在 modelHistory 中保存完整的模型配置。
  * 切换历史模型时，从快照恢复所有配置字段，无需用户重新填写。
@@ -33,6 +36,10 @@ public class ModelSnapshot {
     @JsonProperty("vision_supported")
     private String visionSupported;
 
+    /** 自定义请求头（Header-Name → Value），随模型配置一起保存/恢复 */
+    @JsonProperty("extra_headers")
+    private Map<String, String> extraHeaders = new LinkedHashMap<>();
+
     /** 是否在下拉框中显示，默认 true */
     private boolean enabled = true;
 
@@ -50,6 +57,8 @@ public class ModelSnapshot {
         snap.thinkingEnabled = config.isThinkingEnabled();
         snap.reasoningEffort = config.getReasoningEffort();
         snap.visionSupported = config.getVisionSupported();
+        snap.extraHeaders = config.getExtraHeaders() != null
+                ? new LinkedHashMap<>(config.getExtraHeaders()) : new LinkedHashMap<>();
         snap.enabled = true;
         return snap;
     }
@@ -64,6 +73,8 @@ public class ModelSnapshot {
         config.setThinkingEnabled(this.thinkingEnabled);
         config.setReasoningEffort(this.reasoningEffort);
         config.setVisionSupported(this.visionSupported);
+        config.setExtraHeaders(this.extraHeaders != null
+                ? new LinkedHashMap<>(this.extraHeaders) : new LinkedHashMap<>());
     }
 
     /** 快照唯一标识 provider:model */
@@ -95,6 +106,11 @@ public class ModelSnapshot {
 
     public String getVisionSupported() { return visionSupported; }
     public void setVisionSupported(String visionSupported) { this.visionSupported = visionSupported; }
+
+    public Map<String, String> getExtraHeaders() { return extraHeaders; }
+    public void setExtraHeaders(Map<String, String> extraHeaders) {
+        this.extraHeaders = extraHeaders != null ? extraHeaders : new LinkedHashMap<>();
+    }
 
     /** 遮掩 API Key 中间部分（同 LlmConfig.maskApiKey） */
     public String maskApiKey() {

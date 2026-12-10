@@ -6,6 +6,7 @@ import com.example.agent.config.ToolsConfig;
 import com.example.agent.config.SessionConfig;
 import com.example.agent.config.UiConfig;
 import com.example.agent.context.config.ContextConfig;
+import com.example.agent.llm.client.LlmClientFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
@@ -83,11 +84,20 @@ class ConfigTest {
     @Test
     void testDefaultValues() throws Exception {
         Config config = createConfigInstance();
-        
-        assertEquals("qwen3.5-plus", config.getLlm().getModel());
-        assertEquals("https://dashscope.aliyuncs.com", config.getLlm().getBaseUrl());
-        assertEquals(2048, config.getLlm().getMaxTokens());
+
+        // LlmConfig 不内置 provider/model/baseUrl 默认值：空值由 LlmClientFactory 按 provider
+        // 兜底（getDefaultBaseUrl / getDefaultModel），避免 snapshotToHistory() 生成
+        // "dashscope:qwen3.5-plus" 这类带隐式默认的废快照。
+        assertNull(config.getLlm().getProvider());
+        assertNull(config.getLlm().getModel());
+        assertNull(config.getLlm().getBaseUrl());
+        assertEquals(0, config.getLlm().getMaxTokens()); // 0 = 使用模型默认输出上限
         assertNull(config.getLlm().getApiKey());
+
+        // 真正生效的默认值在工厂侧，一并校验防止兜底被改坏
+        assertEquals("qwen3.5-plus", LlmClientFactory.getDefaultModel("dashscope"));
+        assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1",
+                LlmClientFactory.getDefaultBaseUrl("dashscope"));
     }
 
     @Test
@@ -109,8 +119,9 @@ class ConfigTest {
     void testLlmConfigDefaults() throws Exception {
         Config config = createConfigInstance();
         LlmConfig llm = config.getLlm();
-        
-        assertEquals("dashscope", llm.getProvider());
+
+        // provider 为空由 LlmClientFactory.parseProvider 兜底为 DASHSCOPE
+        assertNull(llm.getProvider());
         assertEquals(0.7, llm.getTemperature());
         assertEquals(60000, llm.getTimeout());
     }
@@ -130,7 +141,7 @@ class ConfigTest {
         UiConfig ui = config.getUi();
         
         assertEquals("dark", ui.getTheme());
-        assertEquals("agent>", ui.getPrompt());
+        assertEquals("agent", ui.getPrompt());
         assertTrue(ui.isSyntaxHighlight());
         assertTrue(ui.isShowTokenUsage());
         assertTrue(ui.isColorOutput());
@@ -260,9 +271,10 @@ class ConfigTest {
         Config config = jsonMapper.readValue(json, Config.class);
         
         assertEquals("partial-key", config.getLlm().getApiKey());
-        assertEquals("qwen3.5-plus", config.getLlm().getModel());
-        assertEquals("https://dashscope.aliyuncs.com", config.getLlm().getBaseUrl());
-        assertEquals(2048, config.getLlm().getMaxTokens());
+        // model/baseUrl/maxTokens 缺失时保持空/0，由 LlmClientFactory 按 provider 兜底
+        assertNull(config.getLlm().getModel());
+        assertNull(config.getLlm().getBaseUrl());
+        assertEquals(0, config.getLlm().getMaxTokens());
     }
 
     @Test

@@ -222,11 +222,17 @@ export const configApi = {
    * @param provider 厂商(如 deepseek / zhipu / moonshot ...)
    * @param baseUrl 厂商 base URL(可为空,后端回退默认地址)
    * @param apiKey API Key(为空或已遮掩时后端回退已保存配置)
+   * @param extraHeaders 自定义请求头(为空时后端回退已保存配置)
    */
-  fetchLlmModels: (provider: string, baseUrl: string, apiKey?: string) =>
+  fetchLlmModels: (
+    provider: string,
+    baseUrl: string,
+    apiKey?: string,
+    extraHeaders?: Record<string, string>,
+  ) =>
     postJson<{ success: boolean; provider: string; models: string[] }>(
       `${API_BASE}/config/llm/models`,
-      { provider, baseUrl, apiKey },
+      { provider, baseUrl, apiKey, extraHeaders },
     ),
 
   /**
@@ -235,11 +241,18 @@ export const configApi = {
    * @param baseUrl 厂商 base URL(可为空,后端回退默认地址)
    * @param apiKey API Key(为空或已遮掩时后端回退已保存配置)
    * @param model 模型名
+   * @param extraHeaders 自定义请求头(为空时后端回退已保存配置)
    */
-  testLlmConnection: (provider: string, baseUrl: string, apiKey: string | undefined, model: string) =>
+  testLlmConnection: (
+    provider: string,
+    baseUrl: string,
+    apiKey: string | undefined,
+    model: string,
+    extraHeaders?: Record<string, string>,
+  ) =>
     postJson<{ success: boolean; message?: string; latencyMs?: number }>(
       `${API_BASE}/config/llm/test`,
-      { provider, baseUrl, apiKey, model },
+      { provider, baseUrl, apiKey, model, extraHeaders },
     ),
 
   /**

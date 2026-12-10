@@ -495,4 +495,57 @@ class LlmConfigTest {
         assertEquals(1, llmConfig.getModelHistory().size());
         assertEquals("sk-new", llmConfig.getModelHistory().get(0).getApiKey());
     }
+
+    // ==================== extra_headers（自定义请求头） ====================
+
+    @Test
+    void testExtraHeadersDefaultsToEmptyMap() {
+        // 默认空表：不影响任何现有厂商的请求
+        assertNotNull(llmConfig.getExtraHeaders());
+        assertTrue(llmConfig.getExtraHeaders().isEmpty());
+    }
+
+    @Test
+    void testSetExtraHeadersIgnoresNull() {
+        llmConfig.setExtraHeaders(null);
+        assertNotNull(llmConfig.getExtraHeaders());
+        assertTrue(llmConfig.getExtraHeaders().isEmpty());
+    }
+
+    @Test
+    void testExtraHeadersSurviveSnapshotRoundTrip() {
+        // opencode 场景：额外头必须随模型快照保存与恢复，
+        // 否则从历史快速切换模型后会因缺少 x-opencode-session 被网关拒绝
+        llmConfig.setProvider("openai");
+        llmConfig.setModel("deepseek-v4.1-flash");
+        llmConfig.setExtraHeaders(java.util.Map.of("x-opencode-session", "uuid-1234"));
+        llmConfig.snapshotToHistory();
+
+        ModelSnapshot snap = llmConfig.findSnapshot("openai", "deepseek-v4.1-flash");
+        assertNotNull(snap);
+        assertEquals("uuid-1234", snap.getExtraHeaders().get("x-opencode-session"));
+
+        // 恢复到另一个配置实例，模拟"快速切换模型"
+        LlmConfig restored = new LlmConfig();
+        snap.applyTo(restored);
+        assertEquals("uuid-1234", restored.getExtraHeaders().get("x-opencode-session"));
+
+        // applyTo 必须是深拷贝：改源快照不应污染恢复后的配置
+        snap.getExtraHeaders().put("x-opencode-session", "mutated");
+        assertEquals("uuid-1234", restored.getExtraHeaders().get("x-opencode-session"));
+    }
+
+    @Test
+    void testSnapshotCopiesExtraHeadersDeeply() {
+        java.util.Map<String, String> headers = new java.util.HashMap<>();
+        headers.put("x-trace-id", "abc");
+        llmConfig.setProvider("openai");
+        llmConfig.setModel("m1");
+        llmConfig.setExtraHeaders(headers);
+        llmConfig.snapshotToHistory();
+
+        // 改动原 map 不应影响已保存的快照
+        headers.put("x-trace-id", "changed");
+        assertEquals("abc", llmConfig.findSnapshot("openai", "m1").getExtraHeaders().get("x-trace-id"));
+    }
 }
