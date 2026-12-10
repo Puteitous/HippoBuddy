@@ -1,6 +1,6 @@
 {
   "name": "HippoBuddy",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "HippoBuddy",
   "main": "main.js",
   "private": true,
@@ -10,8 +10,8 @@
     "start": "electron .",
     "dev": "electron . --dev",
     "build:jar": "cd .. && mvn package -DskipTests",
-    "pack": "electron-builder --win --x64",
-    "pack:all": "electron-builder"
+    "pack": "electron-builder --win --x64 --publish=never",
+    "pack:all": "electron-builder --publish=never"
   },
   "dependencies": {
     "electron-updater": "^6.3.9"
