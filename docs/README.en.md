@@ -27,12 +27,17 @@
 
 ## Download
 
-| Platform | Download |
+[![Download latest](https://img.shields.io/github/v/release/Puteitous/HippoBuddy?logo=github&label=Download%20latest&style=for-the-badge)](https://github.com/Puteitous/HippoBuddy/releases/latest)
+
+Click the badge above, or open **[Releases (latest)](https://github.com/Puteitous/HippoBuddy/releases/latest)**, and download the artifact for your platform:
+
+| Platform | Artifact |
 |---|---|
-| Windows | [HippoBuddy Setup](https://github.com/Puteitous/HippoBuddy/releases/latest) |
-| macOS (Intel) | [HippoBuddy.dmg](https://github.com/Puteitous/HippoBuddy/releases/latest) |
-| macOS (Apple Silicon) | [HippoBuddy-arm64.dmg](https://github.com/Puteitous/HippoBuddy/releases/latest) |
-| Linux (AppImage) | [HippoBuddy.AppImage](https://github.com/Puteitous/HippoBuddy/releases/latest) |
+| Windows | HippoBuddy-win-x64.exe |
+| macOS (Intel) | HippoBuddy-x64.dmg (updater uses HippoBuddy-x64.zip) |
+| macOS (Apple Silicon) | HippoBuddy-arm64.dmg (updater uses HippoBuddy-arm64.zip) |
+| Linux (AppImage) | HippoBuddy-linux-x64.AppImage / HippoBuddy-linux-arm64.AppImage |
+| Linux (deb) | hippobuddy_amd64.deb / hippobuddy_arm64.deb |
 
 > 📖 Online documentation: [https://www.hippobuddy.cn/](https://www.hippobuddy.cn/)
 >

@@ -28,12 +28,17 @@
 
 ## 下载安装
 
-| 平台 | 下载 |
+[![下载最新版](https://img.shields.io/github/v/release/Puteitous/HippoBuddy?logo=github&label=%E4%B8%8B%E8%BD%BD%E6%9C%80%E6%96%B0%E7%89%88&style=for-the-badge)](https://github.com/Puteitous/HippoBuddy/releases/latest)
+
+点击上方徽章前往 **[Releases（最新版）](https://github.com/Puteitous/HippoBuddy/releases/latest)** 下载对应平台产物：
+
+| 平台 | 产物 |
 |---|---|
-| Windows | [HippoBuddy Setup](https://github.com/Puteitous/HippoBuddy/releases/latest) |
-| macOS (Intel) | [HippoBuddy.dmg](https://github.com/Puteitous/HippoBuddy/releases/latest) |
-| macOS (Apple Silicon) | [HippoBuddy-arm64.dmg](https://github.com/Puteitous/HippoBuddy/releases/latest) |
-| Linux (AppImage) | [HippoBuddy.AppImage](https://github.com/Puteitous/HippoBuddy/releases/latest) |
+| Windows | HippoBuddy-win-x64.exe |
+| macOS (Intel) | HippoBuddy-x64.dmg（自动更新用 HippoBuddy-x64.zip） |
+| macOS (Apple Silicon) | HippoBuddy-arm64.dmg（自动更新用 HippoBuddy-arm64.zip） |
+| Linux (AppImage) | HippoBuddy-linux-x64.AppImage / HippoBuddy-linux-arm64.AppImage |
+| Linux (deb) | hippobuddy_amd64.deb / hippobuddy_arm64.deb |
 
 > 📖 官网（含技术文档）：[https://www.hippobuddy.cn/](https://www.hippobuddy.cn/)
 >
